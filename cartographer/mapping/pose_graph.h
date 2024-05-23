@@ -80,6 +80,7 @@ class PoseGraph : public PoseGraphInterface {
 
   // Freezes a trajectory. Poses in this trajectory will not be optimized.
   virtual void FreezeTrajectory(int trajectory_id) = 0;
+  virtual void SetActivatedTrajectoryAndMode(const int trajectory_id, const ActivatedMode activated_mode) = 0;
 
   // Adds a 'submap' from a proto with the given 'global_pose' to the
   // appropriate trajectory.

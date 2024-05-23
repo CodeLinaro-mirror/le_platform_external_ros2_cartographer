@@ -148,6 +148,14 @@ int MapBuilder::AddTrajectoryBuilder(
     constexpr int kSubmapsToKeep = 3;
     pose_graph_->AddTrimmer(common::make_unique<PureLocalizationTrimmer>(
         trajectory_id, kSubmapsToKeep));
+    if (options_.use_trajectory_builder_2d())
+    {
+      pose_graph_->SetActivatedTrajectoryAndMode(trajectory_id,PoseGraphInterface::ActivatedMode::PURE_LOCALIZATION);
+    }
+  } else {
+    if (options_.use_trajectory_builder_2d()) {
+      pose_graph_->SetActivatedTrajectoryAndMode(trajectory_id,PoseGraphInterface::ActivatedMode::MAPPING);
+    }
   }
   if (trajectory_options.has_initial_trajectory_pose()) {
     const auto& initial_trajectory_pose =

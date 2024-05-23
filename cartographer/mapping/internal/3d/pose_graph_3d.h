@@ -92,6 +92,7 @@ class PoseGraph3D : public PoseGraph {
       EXCLUDES(mutex_);
 
   void FinishTrajectory(int trajectory_id) override;
+  void SetActivatedTrajectoryAndMode(const int trajectory_id, const ActivatedMode activated_mode) override {} ;
   bool IsTrajectoryFinished(int trajectory_id) const override REQUIRES(mutex_);
   void FreezeTrajectory(int trajectory_id) override;
   bool IsTrajectoryFrozen(int trajectory_id) const override REQUIRES(mutex_);
@@ -141,6 +142,8 @@ class PoseGraph3D : public PoseGraph {
       EXCLUDES(mutex_);
   void SetGlobalSlamOptimizationCallback(
       PoseGraphInterface::GlobalSlamOptimizationCallback callback) override;
+  void SetReLocalizationResultCallback(
+      PoseGraphInterface::RelocalizationResultCallback callback) override;
   transform::Rigid3d GetInterpolatedGlobalTrajectoryPose(
       int trajectory_id, const common::Time time) const REQUIRES(mutex_);
 
@@ -228,6 +231,7 @@ class PoseGraph3D : public PoseGraph {
 
   const proto::PoseGraphOptions options_;
   GlobalSlamOptimizationCallback global_slam_optimization_callback_;
+  RelocalizationResultCallback re_localization_result_callback_;
   mutable common::Mutex mutex_;
 
   // If it exists, further work items must be added to this queue, and will be
