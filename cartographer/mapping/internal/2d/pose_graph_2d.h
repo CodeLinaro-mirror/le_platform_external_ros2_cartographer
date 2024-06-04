@@ -91,6 +91,9 @@ class PoseGraph2D : public PoseGraph {
   void AddLandmarkData(int trajectory_id,
                        const sensor::LandmarkData& landmark_data) override
       EXCLUDES(mutex_);
+  void SetActivatedTrajectoryAndMode(const int trajectory_id, const ActivatedMode activated_mode);
+  void EraseActivatedTrajectoryAndMode(const int trajectory_id);
+  bool IsTrajectoryActivated(const int trajectory_id) const REQUIRES(mutex_);
 
   void FinishTrajectory(int trajectory_id) override;
   bool IsTrajectoryFinished(int trajectory_id) const override REQUIRES(mutex_);
@@ -142,6 +145,8 @@ class PoseGraph2D : public PoseGraph {
       EXCLUDES(mutex_);
   void SetGlobalSlamOptimizationCallback(
       PoseGraphInterface::GlobalSlamOptimizationCallback callback) override;
+  void SetReLocalizationResultCallback(
+      PoseGraphInterface::RelocalizationResultCallback callback) override;
   transform::Rigid3d GetInterpolatedGlobalTrajectoryPose(
       int trajectory_id, const common::Time time) const REQUIRES(mutex_);
 
@@ -222,6 +227,7 @@ class PoseGraph2D : public PoseGraph {
 
   const proto::PoseGraphOptions options_;
   GlobalSlamOptimizationCallback global_slam_optimization_callback_;
+  RelocalizationResultCallback re_localization_result_callback_;
   mutable common::Mutex mutex_;
 
   // If it exists, further work items must be added to this queue, and will be
@@ -275,6 +281,8 @@ class PoseGraph2D : public PoseGraph {
   // Set of all finished trajectories.
   std::set<int> finished_trajectories_ GUARDED_BY(mutex_);
 
+  std::map<int, ActivatedMode> activated_trajectories_
+      GUARDED_BY(mutex_);
   // Set of all initial trajectory poses.
   std::map<int, InitialTrajectoryPose> initial_trajectory_poses_
       GUARDED_BY(mutex_);

@@ -315,13 +315,24 @@ common::Time PoseGraph2D::GetLatestNodeTime(const NodeId& node_id,
     time = std::max(
         time, trajectory_nodes_.at(last_submap_node_id).constant_data->time);
   }
+  const bool is_node_actiavte = IsTrajectoryActivated(node_id.trajectory_id);
+  const bool is_submap_activate = IsTrajectoryActivated(submap_id.trajectory_id);
+  if (is_node_actiavte && !is_submap_activate)
+  {
+    time = trajectory_nodes_.at(node_id).constant_data->time;
+  } else if (!is_node_actiavte && is_submap_activate) {
+    if (!submap_data.node_ids.empty()) {
+      const NodeId last_submap_node_id =
+          *submap_data_.at(submap_id).node_ids.rbegin();
+      time = trajectory_nodes_.at(last_submap_node_id).constant_data->time;
+    }
+  }
   return time;
 }
 
 void PoseGraph2D::UpdateTrajectoryConnectivity(const Constraint& constraint) {
   CHECK_EQ(constraint.tag, Constraint::INTER_SUBMAP);
-  const common::Time time =
-      GetLatestNodeTime(constraint.node_id, constraint.submap_id);
+  const common::Time time = GetLatestNodeTime(constraint.node_id, constraint.submap_id);
   trajectory_connectivity_state_.Connect(constraint.node_id.trajectory_id,
                                          constraint.submap_id.trajectory_id,
                                          time);
@@ -357,6 +368,45 @@ void PoseGraph2D::HandleWorkQueue(
   common::MutexLocker locker(&mutex_);
   for (const Constraint& constraint : result) {
     UpdateTrajectoryConnectivity(constraint);
+  }
+  {
+    std::map<int /* trajectory_id */, common::Time> relocalization_trajectory_last_connection_time;
+    std::map<int /* trajectory_id */, std::vector<int>> relocalization_trajectory_to_other_trajectories;
+    for (const auto& activated_traj : activated_trajectories_)
+    {
+      if (activated_traj.second == ActivatedMode::MAPPING)
+      {
+        if (trajectory_connectivity_state_.TransitivelyConnected(activated_traj.first, activated_traj.first)) {
+          common::Time time_last_connection = trajectory_connectivity_state_.LastConnectionTime(activated_traj.first, activated_traj.first);
+          common::Time time_last_nodeid = trajectory_nodes_.at(std::prev(trajectory_nodes_.EndOfTrajectory(activated_traj.first))->id).time();
+          LOG(INFO) << "MAPPING Mode Trajectory ID: " << activated_traj.first
+                      << "  Last connection Time:  " << time_last_connection
+                      << "  Last Nodeid Time:  " << time_last_nodeid
+                      << "  Delta t: " << common::ToSeconds(time_last_nodeid - time_last_connection) << "s";
+        };
+        continue;
+      }
+      for (const int frozen_tarj : frozen_trajectories_) 
+      {
+        LOG(INFO) << "check connection activated & frozen trajectories: " << activated_traj.first << ", " << frozen_tarj;
+        if (trajectory_connectivity_state_.TransitivelyConnected(activated_traj.first, frozen_tarj))
+        {
+          common::Time time_last_connection = trajectory_connectivity_state_.LastConnectionTime(activated_traj.first, frozen_tarj);
+          common::Time time_last_nodeid = trajectory_nodes_.at(std::prev(trajectory_nodes_.EndOfTrajectory(activated_traj.first))->id).time();
+          relocalization_trajectory_last_connection_time[activated_traj.first] = time_last_connection;
+          relocalization_trajectory_to_other_trajectories[activated_traj.first].push_back(frozen_tarj);
+          LOG(INFO) << "PURE LOCALIZATION Mode Trajectory ID: " << activated_traj.first 
+                    << "  Connected with Trajectory ID: " << frozen_tarj
+                    << "  Last connection Time:  " << time_last_connection
+                    << "  Last Nodeid Time:  " << time_last_nodeid
+                    << "  Delta t: " << common::ToSeconds(time_last_nodeid - time_last_connection) << "s";
+        }
+      }
+    }
+    if (re_localization_result_callback_) {
+      re_localization_result_callback_(relocalization_trajectory_last_connection_time, 
+                                        relocalization_trajectory_to_other_trajectories);
+    }
   }
   TrimmingHandle trimming_handle(this);
   for (auto& trimmer : trimmers_) {
@@ -417,8 +467,24 @@ void PoseGraph2D::WaitForAllComputations() {
   locker.Await([&notification]() { return notification; });
 }
 
+void PoseGraph2D::SetActivatedTrajectoryAndMode(const int trajectory_id, const ActivatedMode activated_mode) {
+  common::MutexLocker locker(&mutex_);
+  CHECK_EQ(activated_trajectories_.count(trajectory_id), 0);
+  activated_trajectories_[trajectory_id] = activated_mode;
+  LOG(INFO) << "Trajectory id: " << trajectory_id << " was marked as activated";
+}
+void PoseGraph2D::EraseActivatedTrajectoryAndMode(const int trajectory_id){
+  if (activated_trajectories_.find(trajectory_id)!=activated_trajectories_.end()) {
+    activated_trajectories_.erase(trajectory_id);
+    LOG(INFO) << "Trajectory id: " << trajectory_id << " has removed from activated_trajectories";
+  }
+}
+bool PoseGraph2D::IsTrajectoryActivated(const int trajectory_id) const {
+  return activated_trajectories_.count(trajectory_id) > 0;
+}
 void PoseGraph2D::FinishTrajectory(const int trajectory_id) {
   common::MutexLocker locker(&mutex_);
+  EraseActivatedTrajectoryAndMode(trajectory_id);
   AddWorkItem([this, trajectory_id]() REQUIRES(mutex_) {
     CHECK_EQ(finished_trajectories_.count(trajectory_id), 0);
     finished_trajectories_.insert(trajectory_id);
@@ -437,6 +503,7 @@ bool PoseGraph2D::IsTrajectoryFinished(const int trajectory_id) const {
 
 void PoseGraph2D::FreezeTrajectory(const int trajectory_id) {
   common::MutexLocker locker(&mutex_);
+  EraseActivatedTrajectoryAndMode(trajectory_id);
   trajectory_connectivity_state_.Add(trajectory_id);
   AddWorkItem([this, trajectory_id]() REQUIRES(mutex_) {
     CHECK_EQ(frozen_trajectories_.count(trajectory_id), 0);
@@ -936,5 +1003,9 @@ void PoseGraph2D::SetGlobalSlamOptimizationCallback(
   global_slam_optimization_callback_ = callback;
 }
 
+void PoseGraph2D::SetReLocalizationResultCallback(
+    PoseGraphInterface::RelocalizationResultCallback callback) {
+  re_localization_result_callback_ = callback;
+}
 }  // namespace mapping
 }  // namespace cartographer

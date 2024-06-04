@@ -964,5 +964,9 @@ void PoseGraph3D::SetGlobalSlamOptimizationCallback(
   global_slam_optimization_callback_ = callback;
 }
 
+void PoseGraph3D::SetReLocalizationResultCallback(
+    PoseGraphInterface::RelocalizationResultCallback callback) {
+  re_localization_result_callback_ = callback;
+}
 }  // namespace mapping
 }  // namespace cartographer

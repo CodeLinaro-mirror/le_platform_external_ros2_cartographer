@@ -79,9 +79,13 @@ class PoseGraphInterface {
     common::optional<transform::Rigid3d> fixed_frame_origin_in_map;
   };
 
+  enum class ActivatedMode { PURE_LOCALIZATION, MAPPING };
   using GlobalSlamOptimizationCallback =
       std::function<void(const std::map<int /* trajectory_id */, SubmapId>&,
                          const std::map<int /* trajectory_id */, NodeId>&)>;
+  using RelocalizationResultCallback =
+      std::function<void(const std::map<int /* trajectory_id */, common::Time>&,
+                         const std::map<int /* trajectory_id */, std::vector<int>>&)>;
 
   PoseGraphInterface() {}
   virtual ~PoseGraphInterface() {}
@@ -119,6 +123,7 @@ class PoseGraphInterface {
   virtual void SetLandmarkPose(const std::string& landmark_id,
                                const transform::Rigid3d& global_pose) = 0;
 
+  virtual void SetActivatedTrajectoryAndMode(const int trajectory_id, const ActivatedMode activated_mode) = 0;
   // Checks if the given trajectory is finished.
   virtual bool IsTrajectoryFinished(int trajectory_id) const = 0;
 
@@ -138,6 +143,8 @@ class PoseGraphInterface {
   // problem is solved.
   virtual void SetGlobalSlamOptimizationCallback(
       GlobalSlamOptimizationCallback callback) = 0;
+  virtual void SetReLocalizationResultCallback(
+    RelocalizationResultCallback callback) = 0;
 };
 
 }  // namespace mapping

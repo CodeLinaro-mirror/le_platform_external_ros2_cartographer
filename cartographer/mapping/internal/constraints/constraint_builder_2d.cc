@@ -248,7 +248,7 @@ void ConstraintBuilder2D::ComputeConstraint(
                                     options_.loop_closure_rotation_weight()},
                                    Constraint::INTER_SUBMAP});
 
-  if (options_.log_matches()) {
+  if (options_.log_matches() && false) {
     std::ostringstream info;
     info << "Node " << node_id << " with "
          << constant_data->filtered_gravity_aligned_point_cloud.size()

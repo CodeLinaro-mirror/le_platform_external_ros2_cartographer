@@ -88,6 +88,16 @@ class Rigid2 {
     return out;
   }
 
+  std::string DebugStringForEvaluation() const {
+    std::string out;
+    out.append(std::to_string(translation().x()));
+    out.append(" ");
+    out.append(std::to_string(translation().y()));
+    out.append(" ");
+    out.append(std::to_string(rotation().angle()));
+    out.append("\n");
+    return out;
+  }
  private:
   Vector translation_;
   Rotation2D rotation_;
@@ -188,6 +198,24 @@ class Rigid3 {
     return out;
   }
 
+  std::string DebugStringForEvaluation() const {
+    std::string out;
+    out.append(std::to_string(translation().x()));
+    out.append(" ");
+    out.append(std::to_string(translation().y()));
+    out.append(" ");
+    out.append(std::to_string(translation().z()));
+    out.append(" ");
+    out.append(std::to_string(rotation().x()));
+    out.append(" ");
+    out.append(std::to_string(rotation().y()));
+    out.append(" ");
+    out.append(std::to_string(rotation().z()));
+    out.append(" ");
+    out.append(std::to_string(rotation().w()));
+    out.append("\n");
+    return out;
+  }
   bool IsValid() const {
     return !std::isnan(translation_.x()) && !std::isnan(translation_.y()) &&
            !std::isnan(translation_.z()) &&
