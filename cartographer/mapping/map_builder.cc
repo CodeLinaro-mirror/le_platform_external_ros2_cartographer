@@ -41,7 +41,7 @@ namespace mapping {
 namespace {
 
 using mapping::proto::SerializedData;
-
+using mapping::PoseGraphInterface;
 std::vector<std::string> SelectRangeSensorIds(
     const std::set<MapBuilder::SensorId>& expected_sensor_ids) {
   std::vector<std::string> range_sensor_ids;
@@ -72,6 +72,18 @@ void MaybeAddPureLocalizationTrimmer(
   }
 }
 
+void MaybeSetRelocalizationCallback(
+    PoseGraphInterface::RelocalizationResultCallback relocalization_callback,
+    const proto::TrajectoryBuilderOptions& trajectory_options,
+    PoseGraph* pose_graph) {
+  if (!trajectory_options.pure_localization() &&
+      !trajectory_options.has_pure_localization_trimmer()) {
+    return;
+  }
+  if (relocalization_callback) {
+     pose_graph->SetReLocalizationResultCallback(relocalization_callback);
+  }
+}
 }  // namespace
 
 MapBuilder::MapBuilder(const proto::MapBuilderOptions& options)
@@ -99,10 +111,26 @@ MapBuilder::MapBuilder(const proto::MapBuilderOptions& options)
   }
 }
 
+void MapBuilder::SetTrajectoryModeWithOption(
+      const int trajectory_id,
+      const proto::TrajectoryBuilderOptions& trajectory_options) {
+  if (trajectory_options.pure_localization() ||
+      trajectory_options.has_pure_localization_trimmer()) {
+    SetTrajectoryMode(trajectory_id, TrajectoryMode::LOCALIZATION);
+  } else {
+    SetTrajectoryMode(trajectory_id, TrajectoryMode::MAPPING);
+  }
+}
+
+void MapBuilder::SetTrajectoryMode(int trajectory_id, TrajectoryMode mode) {
+  pose_graph_->SetTrajectoryMode(trajectory_id, mode);
+}
+
 int MapBuilder::AddTrajectoryBuilder(
     const std::set<SensorId>& expected_sensor_ids,
     const proto::TrajectoryBuilderOptions& trajectory_options,
-    LocalSlamResultCallback local_slam_result_callback) {
+    LocalSlamResultCallback local_slam_result_callback,
+    ReLocalizationCallback relocalization_callback) {
   const int trajectory_id = trajectory_builders_.size();
 
   absl::optional<MotionFilter> pose_graph_odometry_motion_filter;
@@ -145,6 +173,9 @@ int MapBuilder::AddTrajectoryBuilder(
   }
   MaybeAddPureLocalizationTrimmer(trajectory_id, trajectory_options,
                                   pose_graph_.get());
+  MaybeSetRelocalizationCallback(relocalization_callback, trajectory_options,
+                                 pose_graph_.get());
+  SetTrajectoryModeWithOption(trajectory_id, trajectory_options);
 
   if (trajectory_options.has_initial_trajectory_pose()) {
     const auto& initial_trajectory_pose =
@@ -380,6 +411,10 @@ std::map<int, int> MapBuilder::LoadState(
         FromProto(pose_graph_proto.constraint()));
   }
   CHECK(reader->eof());
+  for (const auto remapping_id : trajectory_remapping) {
+    // set new trajectory id load from proto to PREVIOUS_MAP Mode
+    SetTrajectoryMode(remapping_id.second, TrajectoryMode::PREVIOUS_MAP);
+  }
   return trajectory_remapping;
 }
 

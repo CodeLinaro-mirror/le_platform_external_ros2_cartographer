@@ -41,7 +41,8 @@ class MapBuilder : public MapBuilderInterface {
   int AddTrajectoryBuilder(
       const std::set<SensorId> &expected_sensor_ids,
       const proto::TrajectoryBuilderOptions &trajectory_options,
-      LocalSlamResultCallback local_slam_result_callback) override;
+      LocalSlamResultCallback local_slam_result_callback,
+      ReLocalizationCallback relocalization_callback = nullptr) override;
 
   int AddTrajectoryForDeserialization(
       const proto::TrajectoryBuilderOptionsWithSensorIds
@@ -81,6 +82,17 @@ class MapBuilder : public MapBuilderInterface {
       &GetAllTrajectoryBuilderOptions() const override {
     return all_trajectory_builder_options_;
   }
+
+  const std::unordered_map<int, TrajectoryMode>
+      &GetAllTrajectoryMode() const override {
+    return pose_graph_->GetAllTrajectoryMode();
+  }
+
+  void SetTrajectoryModeWithOption(
+      const int trajectory_id,
+      const proto::TrajectoryBuilderOptions& trajectory_options) override;
+
+  void SetTrajectoryMode(int trajectory_id, TrajectoryMode mode) override;
 
  private:
   const proto::MapBuilderOptions options_;
