@@ -480,6 +480,90 @@ void PoseGraph2D::HandleWorkQueue(
     for (const Constraint& constraint : result) {
       UpdateTrajectoryConnectivity(constraint);
     }
+    std::set<int> mapping_ids;
+    std::set<int> localization_ids;
+    std::set<int> previous_map_ids;
+    std::map<int, common::Time> relocalization_last_connection_time;
+    std::map<int, std::vector<int>> relocalization_to_other_trajectories;
+    for (const auto trajectory_id_mode : trajectories_mode_) {
+      if (trajectory_id_mode.second == TrajectoryMode::MAPPING) {
+        mapping_ids.insert(trajectory_id_mode.first);
+      } else if (trajectory_id_mode.second == TrajectoryMode::LOCALIZATION) {
+        localization_ids.insert(trajectory_id_mode.first);
+      } else if (trajectory_id_mode.second == TrajectoryMode::PREVIOUS_MAP) {
+        previous_map_ids.insert(trajectory_id_mode.first);
+      }
+    }
+    // TODO
+    for (const int localization_id : localization_ids) {
+      for (const int previous_map_id : previous_map_ids) {
+        if (data_.trajectory_connectivity_state.TransitivelyConnected(
+            localization_id,
+            previous_map_id)) {
+          common::Time time_last_connection =
+              data_.trajectory_connectivity_state.LastConnectionTime(
+                  localization_id, previous_map_id);
+          common::Time time_last_node_id = data_.trajectory_nodes.at(std::prev(
+              data_.trajectory_nodes.EndOfTrajectory(localization_id))->id).time();
+          relocalization_last_connection_time[localization_id] = time_last_connection;
+          relocalization_to_other_trajectories[localization_id].push_back(previous_map_id);
+          LOG(INFO) << "\n############### Localization Connect to Map ################"
+                    << "\nLocalization Mode Trajectory ID: " << localization_id
+                    << "\nConnected with Map ID: " << previous_map_id
+                    << "\nLast connection Time:  " << time_last_connection
+                    << "\nLast Node Id Time:     " << time_last_node_id
+                    << "\nDelta t: "
+                    << common::ToSeconds(time_last_node_id - time_last_connection)
+                    << "s";
+        }
+      }
+      for (const int mapping_id : mapping_ids) {
+        if (!IsTrajectoryFinished(mapping_id)) {
+          continue;
+        }
+        if (data_.trajectory_connectivity_state.TransitivelyConnected(
+            localization_id,
+            mapping_id)) {
+          common::Time time_last_connection =
+              data_.trajectory_connectivity_state.LastConnectionTime(
+                  localization_id, mapping_id);
+          common::Time time_last_node_id = data_.trajectory_nodes.at(std::prev(
+              data_.trajectory_nodes.EndOfTrajectory(localization_id))->id).time();
+          relocalization_last_connection_time[localization_id] = time_last_connection;
+          relocalization_to_other_trajectories[localization_id].push_back(mapping_id);
+          LOG(INFO) << "\n###### Localization Connect to Newly Build Map #########"
+                    << "\nLocalization Mode Trajectory ID: " << localization_id
+                    << "\nConnected with Map ID: " << mapping_id
+                    << "\nLast connection Time:  " << time_last_connection
+                    << "\nLast Node Id Time:     " << time_last_node_id
+                    << "\nDelta t: "
+                    << common::ToSeconds(time_last_node_id - time_last_connection)
+                    << "s";
+        }
+      }
+    }
+
+    for (const int mapping_id : mapping_ids) {
+      if (IsTrajectoryFinished(mapping_id)) {
+        continue;
+      }
+      common::Time time_last_connection =
+          data_.trajectory_connectivity_state.LastConnectionTime(
+              mapping_id, mapping_id);
+      common::Time time_last_node_id = data_.trajectory_nodes.at(std::prev(
+          data_.trajectory_nodes.EndOfTrajectory(mapping_id))->id).time();
+      LOG(INFO) << "\n############### Mapping Loop Detection ################"
+                << "\nMapping Mode Trajectory ID: " << mapping_id
+                << "\nLast connection Time:  " << time_last_connection
+                << "\nLast Node Id Time:     " << time_last_node_id
+                << "\nDelta t: "
+                << common::ToSeconds(time_last_node_id - time_last_connection)
+                << "s";
+    }
+    if (re_localization_result_callback_) {
+      re_localization_result_callback_(relocalization_last_connection_time,
+                                       relocalization_to_other_trajectories);
+    }
     DeleteTrajectoriesIfNeeded();
     TrimmingHandle trimming_handle(this);
     for (auto& trimmer : trimmers_) {
@@ -993,6 +1077,18 @@ void PoseGraph2D::SetLandmarkPose(const std::string& landmark_id,
   });
 }
 
+void PoseGraph2D::SetTrajectoryMode(const int trajectory_id,
+                                    const TrajectoryMode mode) {
+  absl::MutexLock locker(&mutex_);
+  trajectories_mode_[trajectory_id] = mode;
+}
+
+const std::unordered_map<int, PoseGraphInterface::TrajectoryMode>&
+PoseGraph2D::GetAllTrajectoryMode() const {
+  absl::MutexLock locker(&mutex_);
+  return trajectories_mode_;
+}
+
 sensor::MapByTime<sensor::ImuData> PoseGraph2D::GetImuData() const {
   absl::MutexLock locker(&mutex_);
   return optimization_problem_->imu_data();
@@ -1311,6 +1407,11 @@ PoseGraph2D::GetSubmapDataUnderLock() const {
 void PoseGraph2D::SetGlobalSlamOptimizationCallback(
     PoseGraphInterface::GlobalSlamOptimizationCallback callback) {
   global_slam_optimization_callback_ = callback;
+}
+
+void PoseGraph2D::SetReLocalizationResultCallback(
+    PoseGraphInterface::RelocalizationResultCallback callback) {
+  re_localization_result_callback_ = callback;
 }
 
 void PoseGraph2D::RegisterMetrics(metrics::FamilyFactory* family_factory) {

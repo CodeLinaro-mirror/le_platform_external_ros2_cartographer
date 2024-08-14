@@ -990,6 +990,18 @@ void PoseGraph3D::SetLandmarkPose(const std::string& landmark_id,
   });
 }
 
+void PoseGraph3D::SetTrajectoryMode(const int trajectory_id,
+                                    const TrajectoryMode mode) {
+  absl::MutexLock locker(&mutex_);
+  trajectories_mode_[trajectory_id] = mode;
+}
+
+const std::unordered_map<int, PoseGraphInterface::TrajectoryMode>&
+PoseGraph3D::GetAllTrajectoryMode() const {
+  absl::MutexLock locker(&mutex_);
+  return trajectories_mode_;
+}
+
 sensor::MapByTime<sensor::ImuData> PoseGraph3D::GetImuData() const {
   absl::MutexLock locker(&mutex_);
   return optimization_problem_->imu_data();
@@ -1291,6 +1303,11 @@ PoseGraph3D::GetSubmapDataUnderLock() const {
 void PoseGraph3D::SetGlobalSlamOptimizationCallback(
     PoseGraphInterface::GlobalSlamOptimizationCallback callback) {
   global_slam_optimization_callback_ = callback;
+}
+
+void PoseGraph3D::SetReLocalizationResultCallback(
+    PoseGraphInterface::RelocalizationResultCallback callback) {
+  re_localization_result_callback_ = callback;
 }
 
 void PoseGraph3D::RegisterMetrics(metrics::FamilyFactory* family_factory) {

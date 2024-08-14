@@ -128,6 +128,13 @@ class PoseGraph : public PoseGraphInterface {
   virtual std::map<std::string /* landmark ID */, PoseGraph::LandmarkNode>
   GetLandmarkNodes() const = 0;
 
+  // Returns the trajectory mode.
+  virtual const std::unordered_map<int, TrajectoryMode>&
+  GetAllTrajectoryMode() const = 0;
+
+  // set trajectory mode when load or change the trajectory
+  virtual void SetTrajectoryMode(const int trajectory_id, const TrajectoryMode mode) = 0;
+
   // Sets a relative initial pose 'relative_pose' for 'from_trajectory_id' with
   // respect to 'to_trajectory_id' at time 'time'.
   virtual void SetInitialTrajectoryPose(int from_trajectory_id,

@@ -169,6 +169,13 @@ class Rigid3 {
                             rotation().y(), rotation().z());
   }
 
+  std::string DebugStringForEvaluation() const {
+    return absl::Substitute("$0 $1 $2 $3 $4 $5 $6\n",
+                            translation().x(), translation().y(),
+                            translation().z(), rotation().x(),
+                            rotation().y(), rotation().z(), rotation().w());
+  }
+
   bool IsValid() const {
     return !std::isnan(translation_.x()) && !std::isnan(translation_.y()) &&
            !std::isnan(translation_.z()) &&

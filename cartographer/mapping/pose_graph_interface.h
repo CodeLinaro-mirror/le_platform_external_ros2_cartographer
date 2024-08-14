@@ -82,11 +82,14 @@ class PoseGraphInterface {
   };
 
   enum class TrajectoryState { ACTIVE, FINISHED, FROZEN, DELETED };
+  enum class TrajectoryMode { MAPPING, LOCALIZATION, PREVIOUS_MAP };
 
   using GlobalSlamOptimizationCallback =
       std::function<void(const std::map<int /* trajectory_id */, SubmapId>&,
                          const std::map<int /* trajectory_id */, NodeId>&)>;
-
+  using RelocalizationResultCallback =
+      std::function<void(const std::map<int /* trajectory_id */, common::Time>&,
+                         const std::map<int /* trajectory_id */, std::vector<int>>&)>;
   PoseGraphInterface() {}
   virtual ~PoseGraphInterface() {}
 
@@ -157,6 +160,9 @@ class PoseGraphInterface {
   // problem is solved.
   virtual void SetGlobalSlamOptimizationCallback(
       GlobalSlamOptimizationCallback callback) = 0;
+
+  virtual void SetReLocalizationResultCallback(
+      RelocalizationResultCallback callback) = 0;
 };
 
 }  // namespace mapping

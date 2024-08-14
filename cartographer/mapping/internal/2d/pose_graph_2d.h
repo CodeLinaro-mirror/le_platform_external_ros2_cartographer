@@ -153,9 +153,17 @@ class PoseGraph2D : public PoseGraph {
       LOCKS_EXCLUDED(mutex_);
   void SetGlobalSlamOptimizationCallback(
       PoseGraphInterface::GlobalSlamOptimizationCallback callback) override;
+  void SetReLocalizationResultCallback(
+      PoseGraphInterface::RelocalizationResultCallback callback) override;
   transform::Rigid3d GetInterpolatedGlobalTrajectoryPose(
       int trajectory_id, const common::Time time) const
       EXCLUSIVE_LOCKS_REQUIRED(mutex_);
+
+  void SetTrajectoryMode(const int trajectory_id, const TrajectoryMode mode) override
+      LOCKS_EXCLUDED(mutex_);
+
+  const std::unordered_map<int, PoseGraphInterface::TrajectoryMode>&
+  GetAllTrajectoryMode() const override LOCKS_EXCLUDED(mutex_);
 
   static void RegisterMetrics(metrics::FamilyFactory* family_factory);
 
@@ -239,6 +247,7 @@ class PoseGraph2D : public PoseGraph {
       EXCLUSIVE_LOCKS_REQUIRED(mutex_);
 
   const proto::PoseGraphOptions options_;
+  RelocalizationResultCallback re_localization_result_callback_;
   GlobalSlamOptimizationCallback global_slam_optimization_callback_;
   mutable absl::Mutex mutex_;
   absl::Mutex work_queue_mutex_;
@@ -267,6 +276,8 @@ class PoseGraph2D : public PoseGraph {
   PoseGraphData data_ GUARDED_BY(mutex_);
 
   ValueConversionTables conversion_tables_;
+
+  std::unordered_map<int, TrajectoryMode> trajectories_mode_;
 
   // Allows querying and manipulating the pose graph by the 'trimmers_'. The
   // 'mutex_' of the pose graph is held while this class is used.

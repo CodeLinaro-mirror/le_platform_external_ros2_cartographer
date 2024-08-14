@@ -45,9 +45,10 @@ class MapBuilderInterface {
  public:
   using LocalSlamResultCallback =
       TrajectoryBuilderInterface::LocalSlamResultCallback;
-
+  using ReLocalizationCallback =
+      PoseGraphInterface::RelocalizationResultCallback;
   using SensorId = TrajectoryBuilderInterface::SensorId;
-
+  using TrajectoryMode = PoseGraphInterface::TrajectoryMode;
   MapBuilderInterface() {}
   virtual ~MapBuilderInterface() {}
 
@@ -58,7 +59,8 @@ class MapBuilderInterface {
   virtual int AddTrajectoryBuilder(
       const std::set<SensorId>& expected_sensor_ids,
       const proto::TrajectoryBuilderOptions& trajectory_options,
-      LocalSlamResultCallback local_slam_result_callback) = 0;
+      LocalSlamResultCallback local_slam_result_callback,
+      ReLocalizationCallback relocalization_callback = nullptr) = 0;
 
   // Creates a new trajectory and returns its index. Querying the trajectory
   // builder for it will return 'nullptr'.
@@ -112,6 +114,13 @@ class MapBuilderInterface {
 
   virtual const std::vector<proto::TrajectoryBuilderOptionsWithSensorIds>&
   GetAllTrajectoryBuilderOptions() const = 0;
+
+  virtual void SetTrajectoryModeWithOption(
+      const int trajectory_id,
+      const proto::TrajectoryBuilderOptions& trajectory_options) = 0;
+  virtual void SetTrajectoryMode(int trajectory_id, TrajectoryMode mode) = 0;
+  virtual const std::unordered_map<int, TrajectoryMode>&
+  GetAllTrajectoryMode() const = 0;
 };
 
 }  // namespace mapping
