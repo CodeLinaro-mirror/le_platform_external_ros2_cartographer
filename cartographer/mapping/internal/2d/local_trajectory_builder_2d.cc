@@ -197,7 +197,8 @@ LocalTrajectoryBuilder2D::AddRangeData(
         extrapolator_->EstimateGravityOrientation(time));
     // TODO(gaschler): This assumes that 'range_data_poses.back()' is at time
     // 'time'.
-    accumulated_range_data_.origin = range_data_poses.back().translation();
+    // accumulated_range_data_.origin = range_data_poses.back().translation();
+    accumulated_range_data_.origin = range_data_poses.back() * synchronized_data.origins.back();
     return AddAccumulatedRangeData(
         time,
         TransformToGravityAlignedFrameAndFilter(
